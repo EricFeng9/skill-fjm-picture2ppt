@@ -13,12 +13,14 @@ Convert each reference image into a PPTX composed of native text boxes, shapes, 
 2. Build pages sequentially. Finish construction and QA for the current page before starting the next page.
 3. Re-read the current page entry in `spec_lock.json` before every construction or revision pass.
 4. Keep text, panels, lines, arrows, tables, charts, and simple diagrams native and editable.
-5. Keep photographic or rendered subjects as independent picture objects. State this editability boundary explicitly.
-6. Do not place the complete reference image as the delivered slide background unless the user explicitly requests a flattened slide.
-7. Do not silently replace unsupported native objects with a raster or SVG. Expose the limitation and choose the direct supported representation.
-8. Complete at least one render, diagnose, fix, and re-render cycle before delivery.
-9. Verify the final PPTX in the user's target host. Prefer WPS Office when PowerPoint is unavailable or unactivated.
-10. Match the user's language. Write generated code with detailed Chinese comments when the user communicates in Chinese.
+5. Use one native PowerPoint/WPS preset shape whenever OOXML provides the same semantic geometry. Do not simulate an available preset with multiple rectangles, circles, triangles, lines, freeforms, or groups.
+6. Allow a compound shape only after checking the native preset catalog and recording why no equivalent preset can reproduce the reference. Never use compound construction as a convenience fallback.
+7. Keep photographic or rendered subjects as independent picture objects. State this editability boundary explicitly.
+8. Do not place the complete reference image as the delivered slide background unless the user explicitly requests a flattened slide.
+9. Do not silently replace unsupported native objects with a raster or SVG. Expose the limitation and choose the direct supported representation.
+10. Complete at least one render, diagnose, fix, and re-render cycle before delivery.
+11. Verify the final PPTX in the user's target host. Prefer WPS Office when PowerPoint is unavailable or unactivated.
+12. Match the user's language. Write generated code with detailed Chinese comments when the user communicates in Chinese.
 
 ## Tool Routing
 
@@ -62,7 +64,14 @@ Read the reference at original resolution. Record:
 - Raster-only candidates: photos, device renders, maps, screenshots, and textured artwork.
 - Repeated alignment lines, equal gaps, baselines, and shared edges.
 
-Write the complete page model to `spec_lock.json`. Use [references/spec-lock.md](references/spec-lock.md) for the contract.
+For every editable visual element, resolve the implementation in this order:
+
+1. One OOXML preset geometry or one native connector/line with built-in arrowheads.
+2. One native freeform only when no preset geometry matches.
+3. One independent picture only for genuine raster content.
+4. A compound construction only when the first three representations cannot preserve the required appearance.
+
+Write the complete page model to `spec_lock.json`, including `representation`, `native_geometry`, `compound_allowed`, and any required line ends. Use [references/spec-lock.md](references/spec-lock.md) for the contract. Do not start slide construction while an editable object's representation remains unresolved.
 
 ### Step 4: Extract Independent Raster Assets
 
@@ -80,6 +89,8 @@ Use feathering only to blend unavoidable screenshot backgrounds. Do not crop lab
 ### Step 5: Construct Native Objects
 
 Read [references/native-object-mapping.md](references/native-object-mapping.md). Use one coordinate system for analysis, authoring, and rendering.
+
+Before creating each object, resolve the requested semantic type against the backend's native shape enumeration. Treat OOXML `preset geometry` as the common PowerPoint/WPS source of truth. Use the exact preset through the selected writer, or patch the resulting OOXML when the writer lacks a direct enum. Do not replace a known preset with visually similar primitives.
 
 Construction order:
 
@@ -108,6 +119,16 @@ Do not use negative-position rotated text boxes when the writer corrupts downstr
 
 ### Step 7: Render And Compare
 
+Before visual comparison, validate native object choices:
+
+```bash
+python scripts/validate_native_objects.py \
+  output.pptx spec_lock.json \
+  --report-out native-object-report.json
+```
+
+Stop and rebuild when validation reports a missing preset, a mismatched geometry, split shape parts, or missing line arrowheads.
+
 Render every slide at the locked canvas size. Compare it with the reference:
 
 ```bash
@@ -128,6 +149,7 @@ Check:
 - Text clipping, missing glyphs, and substituted fonts.
 - Broken gradients, dashed lines, transparency, image crops, and z-order.
 - Native editability by selecting representative text, shape, line, and picture objects.
+- Preset-shape identity: selecting a known arrow, callout, flowchart symbol, brace, star, or chevron must select one native object with native adjustment handles.
 
 Apply small host-specific corrections. For structural changes, update the source and regenerate.
 
@@ -148,3 +170,4 @@ When the user requests a specific change, update the named object in the source 
 - `scripts/extract_assets.py`: configuration-driven asset cropping and feathering.
 - `scripts/compare_renders.py`: visual comparison sheet and pixel metrics.
 - `scripts/patch_vertical_text.py`: WPS/PowerPoint native vertical-text OOXML patch.
+- `scripts/validate_native_objects.py`: fail-fast OOXML validation for preset geometry, single-object construction, and line arrowheads.

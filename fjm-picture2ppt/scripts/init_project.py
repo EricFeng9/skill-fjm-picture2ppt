@@ -39,7 +39,7 @@ def build_spec(
     """构造可被后续分析与生成步骤持续重读的规格锁。"""
 
     return {
-        "version": 1,
+        "version": 2,
         "project": project_name,
         "source": {
             "file": f"sources/{source_name}",
@@ -66,6 +66,8 @@ def build_spec(
             ],
             "independent_raster": ["photos", "renders", "maps", "screenshots"],
             "flattened_full_slide": False,
+            "prefer_single_native_object": True,
+            "compound_requires_reason": True,
         },
         "pages": [
             {

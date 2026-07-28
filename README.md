@@ -2,7 +2,7 @@
 
 把 PPT 截图、PNG/JPG 页面、论文示意图或拍摄的幻灯片，重建为由原生文本框、形状、线条、连接线、表格、图表和独立图片对象组成的可编辑 PPTX。
 
-这个 skill 面向需要高保真复刻的场景，核心方法是：**测量坐标、锁定规格、逐页构建、渲染对比、在 WPS/PowerPoint 中实机复核**。
+这个 skill 面向需要高保真复刻的场景，核心方法是：**测量坐标、锁定规格、原生预设图形优先、逐页构建、OOXML 验证、渲染对比、在 WPS/PowerPoint 中实机复核**。
 
 ## 能解决什么问题
 
@@ -27,6 +27,7 @@ flowchart LR
 ```
 
 - 文字、矩形、渐变、坐标轴、箭头、虚线、表格和图表保持原生可编辑。
+- PowerPoint/WPS 已有的箭头、流程图、Chevron、括号、标注、星形等图形必须使用单个原生预设，禁止用基础形状拼接模拟。
 - 照片、地图和设备渲染图作为独立图片对象，可移动、裁剪、缩放和替换。
 - 默认禁止把整张参考图直接铺成最终背景。
 - 每页至少执行一次“渲染、发现问题、修正、重新验证”。
@@ -76,9 +77,10 @@ cp -R skill-fjm-picture2ppt/fjm-picture2ppt ~/.codex/skills/
 3. 写入 `spec_lock.json`，锁定每个对象的类型和坐标。
 4. 使用 JSON 裁剪表提取独立图片素材。
 5. 使用 `@oai/artifact-tool`、PptxGenJS 或可信的原生对象接口逐页构建。
-6. 渲染页面，生成并排差异图与像素指标。
-7. 修正坐标、字体盒、裁剪和层级后重新渲染。
-8. 使用 Computer Use 在 WPS Office 或 PowerPoint 中做最终复核。
+6. 解析 PPTX 的 OOXML，验证 `prstGeom`、单对象实现和线条箭头端点。
+7. 渲染页面，生成并排差异图与像素指标。
+8. 修正坐标、字体盒、裁剪和层级后重新渲染。
+9. 使用 Computer Use 在 WPS Office 或 PowerPoint 中做最终复核。
 
 ## 内置脚本
 
@@ -130,6 +132,16 @@ python fjm-picture2ppt/scripts/patch_vertical_text.py input.pptx \
   --output output.pptx
 ```
 
+### 验证原生预设图形
+
+```bash
+python fjm-picture2ppt/scripts/validate_native_objects.py \
+  output.pptx spec_lock.json \
+  --report-out native-object-report.json
+```
+
+验证器会直接读取 PPTX 内部 OOXML。当规格要求 `leftRightArrow` 等原生预设时，实际文件必须包含对应的 `<a:prstGeom>`；用矩形、三角形或分组拼出的替代品会导致验证失败。
+
 ## 依赖
 
 - Python 3.10+
@@ -161,7 +173,8 @@ pip install -r requirements.txt
     │   ├── init_project.py
     │   ├── extract_assets.py
     │   ├── compare_renders.py
-    │   └── patch_vertical_text.py
+    │   ├── patch_vertical_text.py
+    │   └── validate_native_objects.py
     └── references/
         ├── spec-lock.md
         ├── native-object-mapping.md

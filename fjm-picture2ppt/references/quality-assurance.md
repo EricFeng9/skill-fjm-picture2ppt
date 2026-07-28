@@ -4,6 +4,8 @@ Release only after programmatic rendering and target-host inspection both pass.
 
 ## Render Loop
 
+Run `validate_native_objects.py` before the first render and after every structural revision. Treat any native-object validation error as a release blocker.
+
 1. Render the page at the locked canvas size.
 2. Generate a comparison sheet and metrics with `compare_renders.py`.
 3. Inspect the full-size reference and render individually.
@@ -23,6 +25,8 @@ Metrics help compare iterations; they do not define success. Anti-aliasing, font
 - Object centers, widths, heights, and gaps.
 - Connector endpoints and line slopes.
 - Z-order and unwanted occlusion.
+- Native preset identity and adjustment handles.
+- One semantic shape represented by exactly one PPT object.
 
 ### Typography
 
@@ -53,12 +57,17 @@ Common differences:
 
 At minimum, select or inspect one native text box, one shape, one line, and one picture. Confirm that the slide is not a single full-page image.
 
+For arrows, chevrons, callouts, flowchart symbols, braces, stars, banners, and other preset shapes, verify that one click selects one object and exposes the expected native adjustment handles. A group containing primitive parts does not pass this check.
+
 ## Release Gate
 
 - All reference text is present and readable.
 - No unintended overlap or clipping remains.
 - One-line titles stay on one line in the target host.
 - Panels and axes align to the measured grid.
+- Every `native-preset` object matches its locked OOXML `prstGeom` value.
+- Every arrowed `native-line` uses arrowheads on the same line or connector object.
+- No known native preset is reconstructed from multiple primitive shapes or hidden inside a group.
 - Raster subjects remain independent picture objects.
 - At least one fix-and-verify cycle is recorded.
 - Every slide has been inspected at full size.

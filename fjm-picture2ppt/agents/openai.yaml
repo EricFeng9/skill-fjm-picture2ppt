@@ -1,0 +1,4 @@
+interface:
+  display_name: "FJM Picture to Editable PPT"
+  short_description: "Recreate slide images as native editable PPTX files"
+  default_prompt: "Use $fjm-picture2ppt to recreate this slide image as a native editable PPTX and verify it in WPS or PowerPoint."
